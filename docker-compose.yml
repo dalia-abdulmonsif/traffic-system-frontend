@@ -1,0 +1,90 @@
+version: "3.8"
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8000/api
+    image: traffic-system-frontend:latest
+    container_name: traffic-system-frontend
+    ports:
+      - "80:80"
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - traffic-network
+
+  backend:
+    build:
+      context: https://github.com/dalia-abdulmonsif/traffic-system.git
+    image: traffic-system-backend:latest
+    container_name: traffic-system-backend
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY}
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: traffic_system
+      DB_USERNAME: traffic_user
+      DB_PASSWORD: traffic_password
+      CACHE_STORE: redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      OCTANE_SERVER: swoole
+      OCTANE_WORKERS: 4
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - traffic-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: traffic-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: traffic_system
+      MYSQL_USER: traffic_user
+      MYSQL_PASSWORD: traffic_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - traffic-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: traffic-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - traffic-network
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  traffic-network:
+    driver: bridge
