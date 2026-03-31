@@ -1,0 +1,38 @@
+version: "3.8"
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:3000/api}
+    image: traffic-system-frontend:latest
+    container_name: traffic-system-frontend
+    ports:
+      - "80:80"
+    environment:
+      - NODE_ENV=production
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - traffic-network
+
+  backend:
+    image: traffic-system-backend:latest
+    container_name: traffic-system-backend
+    build:
+      context: https://github.com/dalia-abdulmonsif/traffic-system.git
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    restart: unless-stopped
+    networks:
+      - traffic-network
+
+networks:
+  traffic-network:
+    driver: bridge

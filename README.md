@@ -1,73 +1,108 @@
-# React + TypeScript + Vite
+# Traffic Management System – Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A React.js dashboard for managing task assignments, team capacity, and cross-office visibility across all production teams.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Dashboard** – Stats cards, capacity bar chart, task distribution pie chart, and daily load area chart
+- **Team Capacity** – Per-member unit tracking with color-coded capacity bars and auto-routing
+- **Fixed Tasks** – Weekly Mon–Fri grid of daily recurring tasks
+- **Floating Tasks** – Filterable table with add-task modal and auto-routing by unit availability
+- **Cross-City View** – All-office capacity overview with overflow routing suggestions
 
-## React Compiler
+## Tech Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- [Vite](https://vitejs.dev/) + [React 19](https://react.dev/) + TypeScript
+- [Recharts](https://recharts.org/) for data visualization
+- [React Router v7](https://reactrouter.com/) for navigation
+- [Axios](https://axios-http.com/) for API calls
+- Nginx for production serving (Docker)
 
-## Expanding the ESLint configuration
+## Getting Started
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### Prerequisites
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- Node.js 20+
+- npm 10+
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+### Local Development
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Copy env file and configure
+cp .env.example .env
+# Edit VITE_API_BASE_URL to point to your backend
+
+# 3. Start dev server
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Open [http://localhost:5173](http://localhost:5173).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+> **Demo mode**: If the backend API is unreachable, the app automatically falls back to built-in mock data and shows a yellow banner.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Build for Production
+
+```bash
+npm run build
+npm run preview   # preview the production build locally
 ```
+
+## Docker
+
+### Production (with backend)
+
+```bash
+# Start both frontend (port 80) and backend (port 3000)
+VITE_API_BASE_URL=http://backend:3000/api docker-compose up --build
+```
+
+### Development (hot reload)
+
+```bash
+docker-compose -f docker-compose.dev.yml up --build
+# App available at http://localhost:5173
+```
+
+### Frontend only
+
+```bash
+docker build \
+  --build-arg VITE_API_BASE_URL=http://your-backend/api \
+  -t traffic-system-frontend .
+docker run -p 80:80 traffic-system-frontend
+```
+
+## Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `VITE_API_BASE_URL` | `http://localhost:3000/api` | Backend REST API base URL |
+
+## Backend API
+
+This frontend connects to the [traffic-system](https://github.com/dalia-abdulmonsif/traffic-system) backend. Expected endpoints:
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/team-members` | List team members |
+| GET | `/api/tasks` | List tasks (supports `?type=`, `?office=`, `?status=`) |
+| GET | `/api/offices` | List offices |
+| GET | `/api/dashboard/stats` | Dashboard statistics |
+| GET | `/api/capacity` | Capacity by office |
+| POST | `/api/tasks` | Create a task |
+| PUT | `/api/tasks/:id` | Update a task |
+| POST | `/api/tasks/:id/auto-route` | Auto-route a task |
+
+## Unit System
+
+| Task Category | Units | Duration |
+|---|---|---|
+| Storyboard creation | 1 | 30 min |
+| Client amendment | 1 per round | 30 min |
+| Reel edit (60 sec) | 2–4 | 1–2 hrs |
+| Takeover coverage | 8 | 4 hrs |
+
+1 unit = 30 minutes

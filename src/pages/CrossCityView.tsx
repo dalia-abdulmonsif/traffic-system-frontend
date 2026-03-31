@@ -18,10 +18,9 @@ const MockBanner: React.FC = () => (
 );
 
 const CrossCityView: React.FC = () => {
-  const { data, loading, usingMock } = useApi(getCapacityByOffice, mockData.capacityByOffice);
-  const offices = data ?? mockData.capacityByOffice;
+  const { data, usingMock } = useApi(getCapacityByOffice, mockData.capacityByOffice);
+  const offices = data;
 
-  if (loading) return <div className="loading">Loading cross-city data…</div>;
 
   const allMembers = offices.flatMap(o => o.members.map(m => ({ ...m, cityName: o.city })));
 

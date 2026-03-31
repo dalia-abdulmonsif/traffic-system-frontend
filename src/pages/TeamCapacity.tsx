@@ -9,15 +9,14 @@ const MockBanner: React.FC = () => (
 );
 
 const TeamCapacity: React.FC = () => {
-  const { data, loading, usingMock } = useApi(getCapacityByOffice, mockData.capacityByOffice);
+  const { data, usingMock } = useApi(getCapacityByOffice, mockData.capacityByOffice);
   const [selectedOffice, setSelectedOffice] = useState<string>('all');
 
-  const officeData = data ?? mockData.capacityByOffice;
+  const officeData = data;
   const filtered = selectedOffice === 'all'
     ? officeData
     : officeData.filter(o => o.office === selectedOffice);
 
-  if (loading) return <div className="loading">Loading team capacity…</div>;
 
   return (
     <div className="page">

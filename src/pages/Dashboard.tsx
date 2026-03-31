@@ -37,7 +37,7 @@ const Dashboard: React.FC = () => {
 
   if (sl || cl) return <div className="loading">Loading dashboard…</div>;
 
-  const officeBarData = (capacity ?? mockData.capacityByOffice).map(o => ({
+  const officeBarData = capacity.map(o => ({
     city: o.city,
     Used: o.usedCapacity,
     Available: o.totalCapacity - o.usedCapacity,
@@ -48,10 +48,10 @@ const Dashboard: React.FC = () => {
   allTasks.forEach(t => { categoryCount[t.category] = (categoryCount[t.category] || 0) + 1; });
   const pieData = Object.entries(categoryCount).map(([name, value]) => ({ name, value }));
 
-  const allMembers: TeamMember[] = (capacity ?? mockData.capacityByOffice).flatMap(o => o.members);
+  const allMembers: TeamMember[] = capacity.flatMap(o => o.members);
   const top5 = [...allMembers].sort((a, b) => b.usedUnits - a.usedUnits).slice(0, 5);
 
-  const s = stats ?? mockData.dashboardStats;
+  const s = stats;
   const capPct = s.totalCapacity > 0 ? Math.round((s.usedCapacity / s.totalCapacity) * 100) : 0;
 
   return (

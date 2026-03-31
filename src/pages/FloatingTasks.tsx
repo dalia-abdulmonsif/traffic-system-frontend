@@ -16,7 +16,7 @@ const MockBanner: React.FC = () => (
 );
 
 const FloatingTasks: React.FC = () => {
-  const { data, loading, usingMock, refetch } = useApi(
+  const { data, usingMock, refetch } = useApi(
     () => getTasks({ type: 'floating' }),
     mockData.tasks.filter(t => t.type === 'floating'),
     []
@@ -29,7 +29,7 @@ const FloatingTasks: React.FC = () => {
 
   const [form, setForm] = useState({ title: '', category: CATEGORIES[0].name, office: 'dubai' });
 
-  const tasks = (data ?? mockData.tasks).filter(t => t.type === 'floating');
+  const tasks = data.filter(t => t.type === 'floating');
 
   const filtered = tasks.filter(t => {
     if (officeFilter !== 'all' && t.office !== officeFilter) return false;
@@ -67,7 +67,6 @@ const FloatingTasks: React.FC = () => {
     return map[status] || 'badge--blue';
   };
 
-  if (loading) return <div className="loading">Loading floating tasks…</div>;
 
   return (
     <div className="page">

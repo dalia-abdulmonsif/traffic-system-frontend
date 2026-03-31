@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 
 interface UseApiResult<T> {
-  data: T | null;
+  data: T;
   loading: boolean;
   error: string | null;
   refetch: () => void;
@@ -14,26 +14,32 @@ export function useApi<T>(
   fallback: T,
   deps: React.DependencyList = []
 ): UseApiResult<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Start immediately with fallback so pages never block on a loading spinner
+  const [data, setData] = useState<T>(fallback);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [usingMock, setUsingMock] = useState(false);
+  const [usingMock, setUsingMock] = useState(true);
+
+  // Keep a stable ref to the latest fetchFn & fallback so the callback doesn't
+  // need to be recreated on every render when deps is [].
+  const fetchRef = useRef(fetchFn);
+  const fallbackRef = useRef(fallback);
+  useEffect(() => { fetchRef.current = fetchFn; });
+  useEffect(() => { fallbackRef.current = fallback; });
 
   const run = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const result = await fetchFn();
+      const result = await fetchRef.current();
       setData(result);
       setUsingMock(false);
     } catch (err) {
-      if (axios.isAxiosError(err) && (!err.response || err.code === 'ERR_NETWORK' || err.code === 'ECONNABORTED')) {
-        setData(fallback);
-        setUsingMock(true);
-      } else {
-        setError(err instanceof Error ? err.message : 'An error occurred');
-        setData(fallback);
-        setUsingMock(true);
+      // Any network/connection error falls back to mock data silently
+      setData(fallbackRef.current);
+      setUsingMock(true);
+      if (axios.isAxiosError(err) && err.response) {
+        setError(err.message);
       }
     } finally {
       setLoading(false);

@@ -11,14 +11,14 @@ const MockBanner: React.FC = () => (
 );
 
 const FixedTasks: React.FC = () => {
-  const { data, loading, usingMock } = useApi(
+  const { data, usingMock } = useApi(
     () => getTasks({ type: 'fixed' }),
     mockData.tasks.filter(t => t.type === 'fixed'),
     []
   );
   const [viewBy, setViewBy] = useState<'day' | 'member'>('day');
 
-  const tasks = (data ?? mockData.tasks).filter(t => t.type === 'fixed');
+  const tasks = data.filter(t => t.type === 'fixed');
 
   const tasksByDay = (day: Task['dayOfWeek']) =>
     tasks.filter(t => t.dayOfWeek === day);
@@ -36,7 +36,6 @@ const FixedTasks: React.FC = () => {
     return map[status] || 'badge--blue';
   };
 
-  if (loading) return <div className="loading">Loading fixed tasks…</div>;
 
   return (
     <div className="page">
