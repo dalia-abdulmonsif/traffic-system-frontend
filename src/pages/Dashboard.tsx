@@ -26,16 +26,15 @@ const MockBanner: React.FC = () => (
 );
 
 const Dashboard: React.FC = () => {
-  const { data: systemCapacity, loading: sl, usingMock: sm } = useApi(
+  const { data: systemCapacity,  usingMock: sm } = useApi(
     getSystemCapacity, mockData.systemCapacity
   );
-  const { data: floatingTasks, loading: fl, usingMock: fm } = useApi(
+  const { data: floatingTasks,  usingMock: fm } = useApi(
     getFloatingTasks, mockData.floatingTasks
   );
 
   const usingMock = sm || fm;
 
-  if (sl || fl) return <div className="loading">Loading dashboard…</div>;
 
   const officeBarData = systemCapacity.offices.map(o => ({
     name: o.city,

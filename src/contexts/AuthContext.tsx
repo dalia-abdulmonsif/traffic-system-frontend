@@ -13,16 +13,26 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('auth_token'));
+  const [user, setUser] = useState<User | null>(() => {
+    try {
+      const stored = localStorage.getItem('auth_user');
+      return stored ? (JSON.parse(stored) as User) : null;
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     if (token && !user) {
+      // Try to refresh user from API; if offline keep demo mode
       getMe()
-        .then(setUser)
+        .then((u) => {
+          setUser(u);
+          localStorage.setItem('auth_user', JSON.stringify(u));
+        })
         .catch(() => {
-          localStorage.removeItem('auth_token');
-          setToken(null);
+          // Backend unreachable — stay logged in with stored user
         });
     }
   }, [token, user]);
@@ -30,6 +40,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, password: string) => {
     const res = await apiLogin(email, password);
     localStorage.setItem('auth_token', res.token);
+    localStorage.setItem('auth_user', JSON.stringify(res.user));
     setToken(res.token);
     setUser(res.user);
   };
@@ -37,6 +48,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = () => {
     apiLogout().catch(() => {});
     localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
     setToken(null);
     setUser(null);
   };

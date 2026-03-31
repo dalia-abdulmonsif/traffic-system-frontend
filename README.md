@@ -79,7 +79,7 @@ docker run -p 80:80 traffic-system-frontend
 
 | Variable | Default | Description |
 |---|---|---|
-| `VITE_API_BASE_URL` | `http://localhost:3000/api` | Backend REST API base URL |
+| `VITE_API_BASE_URL` | `http://localhost:8000/api` | Backend REST API base URL |
 
 ## Backend API
 
