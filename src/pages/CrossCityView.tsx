@@ -3,14 +3,15 @@ import {
   RadialBarChart, RadialBar, Tooltip, ResponsiveContainer, Legend,
 } from 'recharts';
 import { useApi } from '../hooks/useApi';
-import { getCapacityByOffice } from '../services/api';
+import { getSystemCapacity } from '../services/api';
 import { mockData } from '../services/api';
 import CapacityBar from '../components/CapacityBar';
+import type { CapacityMember } from '../types';
 
 const OFFICE_ICONS: Record<string, string> = {
-  dubai: '🇦🇪',
-  london: '🇬🇧',
-  'new-york': '🇺🇸',
+  'Dubai': '🇦🇪',
+  'London': '🇬🇧',
+  'New York': '🇺🇸',
 };
 
 const MockBanner: React.FC = () => (
@@ -18,11 +19,11 @@ const MockBanner: React.FC = () => (
 );
 
 const CrossCityView: React.FC = () => {
-  const { data, usingMock } = useApi(getCapacityByOffice, mockData.capacityByOffice);
-  const offices = data;
+  const { data: systemCapacity, usingMock } = useApi(getSystemCapacity, mockData.systemCapacity);
+  const offices = systemCapacity.offices;
 
-
-  const allMembers = offices.flatMap(o => o.members.map(m => ({ ...m, cityName: o.city })));
+  const allMembers: (CapacityMember & { cityName: string })[] =
+    offices.flatMap(o => o.team_members.map(m => ({ ...m, cityName: o.city })));
 
   return (
     <div className="page">
@@ -32,37 +33,36 @@ const CrossCityView: React.FC = () => {
 
       <div className="office-cards-grid">
         {offices.map(office => {
-          const pct = office.totalCapacity > 0
-            ? Math.round((office.usedCapacity / office.totalCapacity) * 100)
+          const pct = office.total_units > 0
+            ? Math.round((office.used_units / office.total_units) * 100)
             : 0;
-          const available = office.totalCapacity - office.usedCapacity;
 
           const radialData = [
-            { name: 'Used', value: office.usedCapacity, fill: '#4f8ef7' },
-            { name: 'Total', value: office.totalCapacity, fill: '#e5e7eb' },
+            { name: 'Used', value: office.used_units, fill: '#4f8ef7' },
+            { name: 'Total', value: office.total_units, fill: '#e5e7eb' },
           ];
 
           return (
-            <div key={office.office} className="office-big-card">
+            <div key={office.office_id} className="office-big-card">
               <div className="office-big-header">
-                <span className="office-flag">{OFFICE_ICONS[office.office] ?? '🏢'}</span>
+                <span className="office-flag">{OFFICE_ICONS[office.city] ?? '🏢'}</span>
                 <div>
                   <h3 className="office-big-title">{office.city}</h3>
-                  <span className="badge badge--green">{office.members.length} members online</span>
+                  <span className="badge badge--green">{office.team_members.length} members online</span>
                 </div>
               </div>
 
               <div className="office-big-stats">
                 <div className="stat-item">
-                  <span className="stat-item-value">{office.totalCapacity}</span>
+                  <span className="stat-item-value">{office.total_units}</span>
                   <span className="stat-item-label">Total Units</span>
                 </div>
                 <div className="stat-item">
-                  <span className="stat-item-value" style={{ color: 'var(--accent)' }}>{office.usedCapacity}</span>
+                  <span className="stat-item-value" style={{ color: 'var(--accent)' }}>{office.used_units}</span>
                   <span className="stat-item-label">Used Units</span>
                 </div>
                 <div className="stat-item">
-                  <span className="stat-item-value" style={{ color: 'var(--success)' }}>{available}</span>
+                  <span className="stat-item-value" style={{ color: 'var(--success)' }}>{office.available_units}</span>
                   <span className="stat-item-label">Available</span>
                 </div>
                 <div className="stat-item">
@@ -86,13 +86,13 @@ const CrossCityView: React.FC = () => {
               </ResponsiveContainer>
 
               <div className="member-mini-list">
-                {office.members.map(m => (
-                  <div key={m.id} className="member-mini-row">
-                    <span className="member-mini-name">{m.name}</span>
+                {office.team_members.map(m => (
+                  <div key={m.user_id} className="member-mini-row">
+                    <span className="member-mini-name">{m.user_name}</span>
                     <div style={{ flex: 1, margin: '0 0.75rem' }}>
-                      <CapacityBar used={m.usedUnits} total={m.dailyCapacity} showLabel={false} />
+                      <CapacityBar used={m.used_units} total={m.total_units} showLabel={false} />
                     </div>
-                    <span className="member-mini-units">{m.usedUnits}/{m.dailyCapacity}u</span>
+                    <span className="member-mini-units">{m.used_units}/{m.total_units}u</span>
                   </div>
                 ))}
               </div>
@@ -106,20 +106,19 @@ const CrossCityView: React.FC = () => {
         <p className="text-muted mb-4">Offices with more than 4 free units that could absorb overflow tasks from other offices:</p>
         <div className="suggestion-grid">
           {offices.map(office => {
-            const free = office.totalCapacity - office.usedCapacity;
-            if (free < 4) return null;
+            if (office.available_units <= 4) return null;
             return (
-              <div key={office.office} className="suggestion-card">
-                <span className="office-flag">{OFFICE_ICONS[office.office] ?? '🏢'}</span>
+              <div key={office.office_id} className="suggestion-card">
+                <span className="office-flag">{OFFICE_ICONS[office.city] ?? '🏢'}</span>
                 <div>
                   <strong>{office.city}</strong>
-                  <div className="text-muted">{free} free units available</div>
+                  <div className="text-muted">{office.available_units} free units available</div>
                   <div>
-                    {office.members
-                      .filter(m => m.dailyCapacity - m.usedUnits >= 4)
+                    {office.team_members
+                      .filter(m => m.available_units >= 2)
                       .map(m => (
-                        <span key={m.id} className="badge badge--blue mr-1 mt-1">
-                          {m.name} ({m.dailyCapacity - m.usedUnits}u free)
+                        <span key={m.user_id} className="badge badge--blue mr-1 mt-1">
+                          {m.user_name} ({m.available_units}u free)
                         </span>
                       ))}
                   </div>
@@ -137,24 +136,22 @@ const CrossCityView: React.FC = () => {
             <tr>
               <th>Name</th>
               <th>City</th>
-              <th>Role</th>
-              <th>Tasks</th>
+              <th>Units Used</th>
               <th>Capacity</th>
               <th>Utilisation</th>
             </tr>
           </thead>
           <tbody>
             {allMembers.map(m => {
-              const pct = Math.round((m.usedUnits / m.dailyCapacity) * 100);
+              const pct = Math.round(m.utilization_percent);
               const color = pct > 80 ? 'var(--danger)' : pct > 50 ? 'var(--warning)' : 'var(--success)';
               return (
-                <tr key={m.id}>
-                  <td><strong>{m.name}</strong></td>
+                <tr key={m.user_id}>
+                  <td><strong>{m.user_name}</strong></td>
                   <td>{m.cityName}</td>
-                  <td>{m.role}</td>
-                  <td>{m.tasks.length}</td>
+                  <td>{m.used_units}</td>
                   <td>
-                    <CapacityBar used={m.usedUnits} total={m.dailyCapacity} showLabel={false} />
+                    <CapacityBar used={m.used_units} total={m.total_units} showLabel={false} />
                   </td>
                   <td><span style={{ color, fontWeight: 600 }}>{pct}%</span></td>
                 </tr>

@@ -55,8 +55,8 @@ npm run preview   # preview the production build locally
 ### Production (with backend)
 
 ```bash
-# Start both frontend (port 80) and backend (port 3000)
-VITE_API_BASE_URL=http://backend:3000/api docker-compose up --build
+# Start both frontend (port 80) and backend (port 8000)
+VITE_API_BASE_URL=http://backend:8000/api docker-compose up --build
 ```
 
 ### Development (hot reload)

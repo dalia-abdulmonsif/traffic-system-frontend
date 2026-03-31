@@ -1,72 +1,75 @@
 import React, { useState } from 'react';
 import { useApi } from '../hooks/useApi';
-import { getTasks, createTask } from '../services/api';
+import { getFloatingTasks, createFloatingTask, autoRouteFloatingTask, getTaskCategories } from '../services/api';
 import { mockData } from '../services/api';
-import type { Task } from '../types';
-
-const CATEGORIES: { name: string; units: number; description: string }[] = [
-  { name: 'Storyboard Creation', units: 1, description: 'Visual storyboard for campaigns' },
-  { name: 'Client Amendment', units: 1, description: 'Per round of client revisions' },
-  { name: 'Reel Edit (60s)', units: 2, description: '2–4 units depending on complexity' },
-  { name: 'Takeover Coverage', units: 8, description: 'Full social media takeover' },
-];
+import type { FloatingTask, TaskCategory } from '../types';
 
 const MockBanner: React.FC = () => (
   <div className="mock-banner">⚠️ Using demo data — API unavailable</div>
 );
 
+const statusBadge = (status: FloatingTask['status']) => {
+  const map: Record<string, string> = {
+    completed: 'badge--green',
+    in_progress: 'badge--blue',
+    assigned: 'badge--blue',
+    pending: 'badge--yellow',
+    cancelled: 'badge--red',
+  };
+  return map[status] || 'badge--blue';
+};
+
 const FloatingTasks: React.FC = () => {
-  const { data, usingMock, refetch } = useApi(
-    () => getTasks({ type: 'floating' }),
-    mockData.tasks.filter(t => t.type === 'floating'),
-    []
-  );
+  const { data, usingMock, refetch } = useApi(getFloatingTasks, mockData.floatingTasks);
+  const { data: categories } = useApi(getTaskCategories, mockData.taskCategories);
 
   const [officeFilter, setOfficeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [showModal, setShowModal] = useState(false);
 
-  const [form, setForm] = useState({ title: '', category: CATEGORIES[0].name, office: 'dubai' });
+  const [form, setForm] = useState({
+    title: '',
+    task_category_id: 0,
+    office_id: 1,
+    units: 1,
+  });
 
-  const tasks = data.filter(t => t.type === 'floating');
-
-  const filtered = tasks.filter(t => {
-    if (officeFilter !== 'all' && t.office !== officeFilter) return false;
+  const filtered = data.filter(t => {
+    if (officeFilter !== 'all' && String(t.office_id) !== officeFilter) return false;
     if (statusFilter !== 'all' && t.status !== statusFilter) return false;
-    if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
+    if (categoryFilter !== 'all' && String(t.task_category_id) !== categoryFilter) return false;
     return true;
   });
 
-  const memberNames: Record<string, string> = {};
-  mockData.teamMembers.forEach(m => { memberNames[m.id] = m.name; });
-
   const handleCreate = async () => {
-    const cat = CATEGORIES.find(c => c.name === form.category);
+    const cat = categories.find((c: TaskCategory) => c.id === form.task_category_id);
     try {
-      await createTask({
+      await createFloatingTask({
         ...form,
-        type: 'floating',
-        units: cat?.units ?? 1,
-        status: 'unassigned',
-        dueDate: new Date().toISOString().split('T')[0],
+        units: cat?.units ?? form.units,
+        status: 'pending',
+        complexity: 'medium',
       });
       refetch();
     } catch {
       alert('Demo mode: task creation simulated');
     }
     setShowModal(false);
-    setForm({ title: '', category: CATEGORIES[0].name, office: 'dubai' });
+    setForm({ title: '', task_category_id: categories[0]?.id ?? 0, office_id: 1, units: 1 });
   };
 
-  const statusBadge = (status: Task['status']) => {
-    const map: Record<string, string> = {
-      completed: 'badge--green', 'in-progress': 'badge--blue',
-      pending: 'badge--yellow', unassigned: 'badge--red',
-    };
-    return map[status] || 'badge--blue';
+  const handleAutoRoute = async (task: FloatingTask) => {
+    try {
+      const res = await autoRouteFloatingTask(task.id);
+      alert(`Task routed to ${res.assigned_to.name}${res.cross_office ? ' (cross-office)' : ''}`);
+      refetch();
+    } catch {
+      alert(`Demo mode: auto-route for "${task.title}" simulated`);
+    }
   };
 
+  const floatingCategories = categories.filter((c: TaskCategory) => c.type === 'floating');
 
   return (
     <div className="page">
@@ -80,20 +83,23 @@ const FloatingTasks: React.FC = () => {
       <div className="filters-row">
         <select className="select" value={officeFilter} onChange={e => setOfficeFilter(e.target.value)}>
           <option value="all">All Offices</option>
-          <option value="dubai">Dubai</option>
-          <option value="london">London</option>
-          <option value="new-york">New York</option>
+          <option value="1">Dubai</option>
+          <option value="2">London</option>
+          <option value="3">New York</option>
         </select>
         <select className="select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="all">All Statuses</option>
-          <option value="unassigned">Unassigned</option>
           <option value="pending">Pending</option>
-          <option value="in-progress">In Progress</option>
+          <option value="assigned">Assigned</option>
+          <option value="in_progress">In Progress</option>
           <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
         </select>
         <select className="select" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
           <option value="all">All Categories</option>
-          {CATEGORIES.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+          {floatingCategories.map((c: TaskCategory) => (
+            <option key={c.id} value={String(c.id)}>{c.name}</option>
+          ))}
         </select>
       </div>
 
@@ -118,17 +124,17 @@ const FloatingTasks: React.FC = () => {
             {filtered.map(task => (
               <tr key={task.id}>
                 <td><strong>{task.title}</strong></td>
-                <td>{task.category}</td>
+                <td>{task.category?.name ?? '—'}</td>
                 <td><span className="badge badge--purple">{task.units}u</span></td>
-                <td>{task.assignedTo ? (memberNames[task.assignedTo] ?? task.assignedTo) : <span className="text-muted">Unassigned</span>}</td>
-                <td className="capitalize">{task.office.replace('-', ' ')}</td>
-                <td><span className={`badge ${statusBadge(task.status)}`}>{task.status}</span></td>
-                <td>{task.dueDate}</td>
+                <td>{task.assignedTo?.name ?? <span className="text-muted">Unassigned</span>}</td>
+                <td>{task.office?.name ?? '—'}</td>
+                <td><span className={`badge ${statusBadge(task.status)}`}>{task.status.replace('_', ' ')}</span></td>
+                <td>{task.due_date ?? '—'}</td>
                 <td>
-                  {(!task.assignedTo || task.status === 'unassigned') && (
+                  {(task.status === 'pending' || task.assigned_to === null) && (
                     <button
                       className="btn btn--secondary btn--sm"
-                      onClick={() => alert(`Auto-route: ${task.title} (demo mode)`)}
+                      onClick={() => handleAutoRoute(task)}
                     >
                       Auto-Route
                     </button>
@@ -144,14 +150,14 @@ const FloatingTasks: React.FC = () => {
         <h3 className="card-title">Category Reference (Unit Values)</h3>
         <table className="table">
           <thead>
-            <tr><th>Category</th><th>Units</th><th>Description</th></tr>
+            <tr><th>Category</th><th>Type</th><th>Units</th></tr>
           </thead>
           <tbody>
-            {CATEGORIES.map(c => (
-              <tr key={c.name}>
+            {categories.map((c: TaskCategory) => (
+              <tr key={c.id}>
                 <td><strong>{c.name}</strong></td>
+                <td><span className={`badge ${c.type === 'fixed' ? 'badge--purple' : 'badge--blue'}`}>{c.type}</span></td>
                 <td><span className="badge badge--purple">{c.units}u</span></td>
-                <td>{c.description}</td>
               </tr>
             ))}
           </tbody>
@@ -177,27 +183,31 @@ const FloatingTasks: React.FC = () => {
               <label className="form-label mt-3">Category</label>
               <select
                 className="select"
-                value={form.category}
-                onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+                value={form.task_category_id}
+                onChange={e => {
+                  const id = Number(e.target.value);
+                  const cat = categories.find((c: TaskCategory) => c.id === id);
+                  setForm(f => ({ ...f, task_category_id: id, units: cat?.units ?? 1 }));
+                }}
               >
-                {CATEGORIES.map(c => (
-                  <option key={c.name} value={c.name}>{c.name} ({c.units}u)</option>
+                {floatingCategories.map((c: TaskCategory) => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.units}u)</option>
                 ))}
               </select>
               <label className="form-label mt-3">Office</label>
               <select
                 className="select"
-                value={form.office}
-                onChange={e => setForm(f => ({ ...f, office: e.target.value }))}
+                value={form.office_id}
+                onChange={e => setForm(f => ({ ...f, office_id: Number(e.target.value) }))}
               >
-                <option value="dubai">Dubai</option>
-                <option value="london">London</option>
-                <option value="new-york">New York</option>
+                <option value={1}>Dubai</option>
+                <option value={2}>London</option>
+                <option value={3}>New York</option>
               </select>
               <div className="modal-info mt-3">
                 <span>Units: </span>
-                <strong>{CATEGORIES.find(c => c.name === form.category)?.units ?? 1}</strong>
-                <span className="text-muted ml-2">({(CATEGORIES.find(c => c.name === form.category)?.units ?? 1) * 30} min)</span>
+                <strong>{form.units}</strong>
+                <span className="text-muted ml-2">({form.units * 30} min)</span>
               </div>
             </div>
             <div className="modal-footer">

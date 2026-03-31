@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: '📊' },
@@ -10,6 +11,7 @@ const navItems = [
 ];
 
 const Layout: React.FC = () => {
+  const { user, logout } = useAuth();
   const today = new Date().toLocaleDateString('en-GB', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
@@ -42,7 +44,20 @@ const Layout: React.FC = () => {
       <div className="main-wrapper">
         <header className="topbar">
           <h1 className="topbar-title">Traffic Management System</h1>
-          <span className="topbar-date">{today}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <span className="topbar-date">{today}</span>
+            {user && (
+              <span style={{ color: 'var(--text-muted, #6b7280)', fontSize: '0.875rem' }}>
+                {user.name}
+              </span>
+            )}
+            <button
+              className="btn btn--secondary btn--sm"
+              onClick={logout}
+            >
+              Sign Out
+            </button>
+          </div>
         </header>
         <main className="main-content">
           <Outlet />

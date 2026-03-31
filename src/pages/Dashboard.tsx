@@ -4,9 +4,9 @@ import {
   PieChart, Pie, Cell, AreaChart, Area,
 } from 'recharts';
 import { useApi } from '../hooks/useApi';
-import { getDashboardStats, getCapacityByOffice } from '../services/api';
+import { getSystemCapacity, getFloatingTasks } from '../services/api';
 import { mockData } from '../services/api';
-import type { TeamMember } from '../types';
+import type { CapacityMember } from '../types';
 
 const COLORS = ['#4f8ef7', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#ec4899'];
 
@@ -26,33 +26,38 @@ const MockBanner: React.FC = () => (
 );
 
 const Dashboard: React.FC = () => {
-  const { data: stats, loading: sl, usingMock: sm } = useApi(
-    getDashboardStats, mockData.dashboardStats
+  const { data: systemCapacity, loading: sl, usingMock: sm } = useApi(
+    getSystemCapacity, mockData.systemCapacity
   );
-  const { data: capacity, loading: cl, usingMock: cm } = useApi(
-    getCapacityByOffice, mockData.capacityByOffice
+  const { data: floatingTasks, loading: fl, usingMock: fm } = useApi(
+    getFloatingTasks, mockData.floatingTasks
   );
 
-  const usingMock = sm || cm;
+  const usingMock = sm || fm;
 
-  if (sl || cl) return <div className="loading">Loading dashboard…</div>;
+  if (sl || fl) return <div className="loading">Loading dashboard…</div>;
 
-  const officeBarData = capacity.map(o => ({
-    city: o.city,
-    Used: o.usedCapacity,
-    Available: o.totalCapacity - o.usedCapacity,
+  const officeBarData = systemCapacity.offices.map(o => ({
+    name: o.city,
+    Used: o.used_units,
+    Available: o.available_units,
   }));
 
-  const allTasks = mockData.tasks;
   const categoryCount: Record<string, number> = {};
-  allTasks.forEach(t => { categoryCount[t.category] = (categoryCount[t.category] || 0) + 1; });
+  floatingTasks.forEach(t => {
+    const name = t.category?.name ?? 'Unknown';
+    categoryCount[name] = (categoryCount[name] || 0) + 1;
+  });
   const pieData = Object.entries(categoryCount).map(([name, value]) => ({ name, value }));
 
-  const allMembers: TeamMember[] = capacity.flatMap(o => o.members);
-  const top5 = [...allMembers].sort((a, b) => b.usedUnits - a.usedUnits).slice(0, 5);
+  const allMembers: CapacityMember[] = systemCapacity.offices.flatMap(o => o.team_members);
+  const top5 = [...allMembers].sort((a, b) => b.used_units - a.used_units).slice(0, 5);
 
-  const s = stats;
-  const capPct = s.totalCapacity > 0 ? Math.round((s.usedCapacity / s.totalCapacity) * 100) : 0;
+  const totalTasks = floatingTasks.length;
+  const completedTasks = floatingTasks.filter(t => t.status === 'completed').length;
+  const capPct = systemCapacity.total_units > 0
+    ? Math.round((systemCapacity.used_units / systemCapacity.total_units) * 100)
+    : 0;
 
   return (
     <div className="page">
@@ -64,14 +69,14 @@ const Dashboard: React.FC = () => {
         <div className="stat-card">
           <div className="stat-icon">📋</div>
           <div>
-            <div className="stat-value">{s.totalTasks}</div>
+            <div className="stat-value">{totalTasks}</div>
             <div className="stat-label">Total Tasks</div>
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-icon">✅</div>
           <div>
-            <div className="stat-value">{s.completedTasks}</div>
+            <div className="stat-value">{completedTasks}</div>
             <div className="stat-label">Completed Today</div>
           </div>
         </div>
@@ -85,7 +90,7 @@ const Dashboard: React.FC = () => {
         <div className="stat-card">
           <div className="stat-icon">🏢</div>
           <div>
-            <div className="stat-value">{s.officeStats.length}</div>
+            <div className="stat-value">{systemCapacity.offices.length}</div>
             <div className="stat-label">Offices Online</div>
           </div>
         </div>
@@ -97,7 +102,7 @@ const Dashboard: React.FC = () => {
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={officeBarData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-              <XAxis dataKey="city" tick={{ fontSize: 12 }} />
+              <XAxis dataKey="name" tick={{ fontSize: 12 }} />
               <YAxis tick={{ fontSize: 12 }} />
               <Tooltip />
               <Legend />
@@ -146,7 +151,6 @@ const Dashboard: React.FC = () => {
             <tr>
               <th>Name</th>
               <th>Office</th>
-              <th>Role</th>
               <th>Units Used</th>
               <th>Capacity</th>
               <th>Utilisation</th>
@@ -154,15 +158,14 @@ const Dashboard: React.FC = () => {
           </thead>
           <tbody>
             {top5.map(m => {
-              const pct = Math.round((m.usedUnits / m.dailyCapacity) * 100);
+              const pct = Math.round(m.utilization_percent);
               const color = pct > 80 ? 'var(--danger)' : pct > 50 ? 'var(--warning)' : 'var(--success)';
               return (
-                <tr key={m.id}>
-                  <td><strong>{m.name}</strong></td>
-                  <td className="capitalize">{m.office.replace('-', ' ')}</td>
-                  <td>{m.role}</td>
-                  <td>{m.usedUnits}</td>
-                  <td>{m.dailyCapacity}</td>
+                <tr key={m.user_id}>
+                  <td><strong>{m.user_name}</strong></td>
+                  <td>{m.office}</td>
+                  <td>{m.used_units}</td>
+                  <td>{m.total_units}</td>
                   <td><span style={{ color, fontWeight: 600 }}>{pct}%</span></td>
                 </tr>
               );
